@@ -1,0 +1,16 @@
+[build]
+  command = "npm run build"
+  publish = "build"
+  functions = "netlify/functions"
+
+# The browser calls /api/... and the function handles it.
+[[redirects]]
+  from = "/api/*"
+  to = "/.netlify/functions/api/:splat"
+  status = 200
+
+# Single-page app: deep links such as /storage load the React app.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

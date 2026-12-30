@@ -4,6 +4,8 @@ import { render } from "react-dom";
 
 import { Link } from "react-router-dom";
 
+import BuyModal from "../components/BuyModal";
+
 export function Storage() {
   const video5x6 = "NlKUrVs8yJc";
   const video10x15l = "3jH7tQvA-Pw";
@@ -59,6 +61,7 @@ export function Storage() {
   const [popupVideoId, setPopupVideoId] = useState(null);
   const [scrollPosition, setScrollPosition] = useState(0);
   const scrollContainerRef = useRef(null);
+  const [buyOpen, setBuyOpen] = useState(false);
   const hoverTimeouts = useRef({});
 
   const handleMouseEnter = (index) => {
@@ -129,6 +132,7 @@ export function Storage() {
 
   return (
     <>
+      <BuyModal open={buyOpen} onClose={() => setBuyOpen(false)} />
       <div
         id="body-wrapper"
         style={{
@@ -1749,6 +1753,7 @@ export function Storage() {
                       margin: "0px",
                     }}
                   >
+              
                     <h2 style={{}}>
                       How much storage units and space do you need?
                     </h2>
@@ -2076,6 +2081,42 @@ export function Storage() {
                         </div>
                       )}
                     </div>
+                  </div>
+
+                  <div
+                    className="buy-storage-below-scroller"
+                    style={{
+                      clear: "both",
+                      width: "100%",
+                      display: "block",
+                      textAlign: "center",
+                      margin: "24px 0px",
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setBuyOpen(true)}
+                      style={{
+                        border: "none",
+                        cursor: "pointer",
+                        display: "inline-block",
+                        padding: "15px 44px 13px",
+                        background: "rgb(7, 0, 42)",
+                        color: "rgb(255, 255, 255)",
+                        borderBottom: "4px solid #f5b800",
+                        borderRadius: "2px",
+                        fontFamily: "Oswald, sans-serif",
+                        fontSize: "18px",
+                        fontWeight: "500",
+                        letterSpacing: "2px",
+                        textTransform: "uppercase",
+                        textDecoration: "none",
+                        whiteSpace: "nowrap",
+                        boxShadow: "0 4px 12px rgba(7, 0, 42, 0.25)",
+                      }}
+                    >
+                      Buy storage
+                    </button>
                   </div>
 
                   <p style={{ margin: "0px 0px 21px 0px" }}></p>
