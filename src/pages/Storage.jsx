@@ -2172,21 +2172,7 @@ export function Storage() {
                     <strong style={{}}>RV PARKING</strong>– Room for R.V’s up to
                     40 feets.<br style={{}}></br>
                     <strong style={{}}>AUTO PARKING</strong>–
-                    <a
-                      href="https://maine-coon.org.ua"
-                      style={{
-                        outlineColor: "rgb(7, 0, 42)",
-                        fontSize: "13px",
-                        fontStyle: "normal",
-                        fontWeight: "400",
-                        color: "rgb(7, 0, 42)",
-                        border: "0px none rgb(7, 0, 42)",
-                        padding: "0px",
-                        margin: "0px",
-                      }}
-                    >
-                      maine-coon
-                    </a>
+                    
                     Just as it sounds…lots of room for Cars, Boats, Trucks,
                     inside or outside fully secured with fenced gated compound
                     with alarm and Closed Circuit T.V.

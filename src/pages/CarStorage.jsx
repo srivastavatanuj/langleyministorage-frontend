@@ -1931,18 +1931,7 @@ export function CarStorage() {
 
                       <li style={{}}>
                         Now you{" "}
-                        <a
-                          href="https://viknasvit.com.ua"
-                          style={{
-                            outlineColor: "rgb(7, 0, 42)",
-                            fontSize: "13px",
-                            color: "rgb(7, 0, 42)",
-                            border: "0px none rgb(7, 0, 42)",
-                            padding: "0px",
-                          }}
-                        >
-                          viknasvit
-                        </a>
+                        
                         can cover up your classic car. The most important
                         consideration when choosing a cover for your car’s
                         winter nap is selecting the right kind of fabric for
