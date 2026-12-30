@@ -152,7 +152,7 @@ export default function BuyModal({ open, onClose }) {
                     <button type="button" aria-label="Scroll sizes right" onClick={() => scrollBy(1)}>›</button>
                   </div>
                 </div>
-                <div className="bm-scroller" ref={scrollerRef} role="group" aria-label="Storage sizes">
+             {step==="offer" &&   <div className="bm-scroller" ref={scrollerRef} role="group" aria-label="Storage sizes">
                   {UNITS.map((u) => (
                     <button key={u.id} type="button" className={`bm-card${u.id === unitId ? ' is-selected' : ''}`}
                       aria-pressed={u.id === unitId} onClick={() => chooseUnit(u.id)}>
@@ -161,7 +161,7 @@ export default function BuyModal({ open, onClose }) {
                       <span className="bm-card-price">Standard {money(u.standardRate)}/mo</span>
                     </button>
                   ))}
-                </div>
+                </div>}
               </section>
 
               {step === 'offer' && (
