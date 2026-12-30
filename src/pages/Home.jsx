@@ -1,6 +1,5 @@
 import React from "react";
 
-import { render } from "react-dom";
 import { Link } from "react-router-dom";
 
 export function Home() {
@@ -4044,8 +4043,9 @@ export function Home() {
                 margin: "0px",
               }}
             >
-              <a
-                href="#"
+              <span
+                role="button"
+                tabIndex={0}
                 style={{
                   outlineColor: "rgb(255, 255, 255)",
 
@@ -4113,7 +4113,7 @@ export function Home() {
                     
                   </span>
                 </span>
-              </a>
+              </span>
             </div>
 
             <div

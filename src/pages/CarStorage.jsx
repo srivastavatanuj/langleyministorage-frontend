@@ -1,13 +1,11 @@
 import React from "react";
 
-import { render } from "react-dom";
 import { Link } from "react-router-dom";
-const { useState, useEffect, useRef } = React;
+const { useState, useRef } = React;
 
 export function CarStorage() {
   const [activeIndex, setActiveIndex] = useState(0);
   const hoverTimeouts = useRef({});
-  const [popupVideoId, setPopupVideoId] = useState(null);
 
   const handleMouseEnter = (index) => {
     hoverTimeouts.current[index] = setTimeout(() => {
@@ -18,14 +16,6 @@ export function CarStorage() {
   const handleMouseLeave = (index) => {
     clearTimeout(hoverTimeouts.current[index]);
     setActiveIndex(0);
-  };
-
-  const openPopup = (videoId) => {
-    setPopupVideoId(videoId);
-  };
-
-  const closePopup = () => {
-    setPopupVideoId(null);
   };
 
   return (
@@ -1542,8 +1532,7 @@ export function CarStorage() {
                     clear: "both",
                     position: "relative",
                     content: "normal",
-                    display: "block",
-                    lineHeight: "21px",
+                                        lineHeight: "21px",
                     width: "940px",
                     border: "0px none rgb(119, 119, 119)",
                     padding: "30px 0px 30px 0px",
@@ -1609,9 +1598,8 @@ export function CarStorage() {
                         }}
                         onMouseEnter={() => handleMouseEnter(1)}
                         onMouseLeave={() => handleMouseLeave(0)}
-                        onClick={() => openPopup("NlKUrVs8yJc")}
                       >
-                        {activeIndex == 0 ? (
+                        {activeIndex === 0 ? (
                           <img
                             fetchpriority="high"
                             decoding="async"
@@ -2438,8 +2426,9 @@ export function CarStorage() {
                 margin: "0px",
               }}
             >
-              <a
-                href="#"
+              <span
+                role="button"
+                tabIndex={0}
                 style={{
                   outlineColor: "rgb(255, 255, 255)",
 
@@ -2507,7 +2496,7 @@ export function CarStorage() {
                     
                   </span>
                 </span>
-              </a>
+              </span>
             </div>
 
             <div

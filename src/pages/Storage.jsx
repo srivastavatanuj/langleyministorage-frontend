@@ -1,16 +1,11 @@
 import React, { useState, useRef, useEffect } from "react";
 
-import { render } from "react-dom";
 
 import { Link } from "react-router-dom";
 
 import BuyModal from "../components/BuyModal";
 
 export function Storage() {
-  const video5x6 = "NlKUrVs8yJc";
-  const video10x15l = "3jH7tQvA-Pw";
-  const video8x10 = "BbcmoQPECJI";
-  const video10x15 = "ZTOZ-Xtm9NE";
 
   const originalVideoCards = [
     {
@@ -2695,8 +2690,9 @@ export function Storage() {
                 margin: "0px",
               }}
             >
-              <a
-                href="#"
+              <span
+                role="button"
+                tabIndex={0}
                 style={{
                   outlineColor: "rgb(255, 255, 255)",
 
@@ -2764,7 +2760,7 @@ export function Storage() {
                     
                   </span>
                 </span>
-              </a>
+              </span>
             </div>
 
             <div
