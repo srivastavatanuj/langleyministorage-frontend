@@ -1,4 +1,4 @@
-/* Buy Storage modal. Colours and type follow the site: navy, gold accent, Oswald headings. */
+/* Check storage modal. Colours and type follow the site: navy, gold accent, Oswald headings. */
 .bm-overlay {
   position: fixed;
   inset: 0;
@@ -356,3 +356,54 @@
 .bm-scale span { min-width: 0; }
 .bm-scale span:last-child { max-width: 60%; }
 .bm-meter-labels span { min-width: 0; }
+
+/* Compact layout: the whole popup fits on one screen. */
+.bm-panel { max-height: calc(100vh - 24px); max-width: 720px; }
+.bm-head { padding: 12px 18px; }
+.bm-head h2 { font-size: 22px; }
+.bm-kicker { font-size: 11px; }
+.bm-close { width: 32px; height: 32px; font-size: 20px; }
+.bm-body { padding: 14px 18px 16px; gap: 12px; }
+.bm-section { display: grid; gap: 10px; }
+.bm-section h3 { font-size: 16px; margin-bottom: 0; }
+.bm-section-head { margin-bottom: -2px; }
+.bm-arrows button { width: 30px; height: 30px; font-size: 18px; }
+.bm-scroller { padding: 2px 2px 6px; gap: 10px; }
+.bm-card { flex: 0 0 170px; padding: 10px 12px; gap: 2px; }
+.bm-card-size { font-size: 19px; }
+.bm-card-desc { font-size: 12px; min-height: 0; }
+.bm-card-price { margin-top: 2px; font-size: 12px; }
+.bm-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; }
+.bm-row .bm-label { margin-bottom: 4px; }
+.bm-date { max-width: none; padding: 8px 10px; }
+.bm-stay { font-family: Oswald, sans-serif; font-size: 22px; line-height: 1.2; color: rgb(7, 0, 42); padding: 6px 0; }
+.bm-block { gap: 6px; }
+.bm-round { width: 38px; height: 38px; font-size: 18px; }
+.bm-price-input { padding: 2px 12px; }
+.bm-price-input input { font-size: 28px; width: 120px; }
+.bm-slider { margin: 2px 0 0; }
+.bm-scale { font-size: 11px; }
+.bm-meter-bar { height: 9px; }
+.bm-marker { height: 18px; }
+.bm-meter-labels { margin-top: 4px; font-size: 11px; }
+.bm-meter .bm-status { margin-top: 6px; font-size: 13px; }
+.bm-status { font-size: 13px; }
+.bm-hint { margin-top: 0; font-size: 12px; }
+.bm-schedule { gap: 2px; margin-top: 6px; }
+.bm-cell { gap: 2px; }
+.bm-cell-on, .bm-cell-off { height: 14px; }
+.bm-cell span { font-size: 10px; }
+.bm-schedule-text { gap: 10px; margin-top: 6px; padding: 8px 10px; font-size: 13px; }
+.bm-schedule-text .bm-strong { font-size: 14px; }
+.bm-btn { padding: 10px 18px; font-size: 15px; }
+.bm-form { gap: 12px; padding: 14px; }
+.bm-fields { gap: 10px; }
+.bm-fields input, .bm-fields textarea { padding: 8px 10px; }
+.bm-consent { padding: 10px; font-size: 12px; }
+.bm-review { padding: 10px; gap: 10px; }
+@media (max-width: 640px) {
+  .bm-row { grid-template-columns: 1fr; }
+  .bm-card { flex-basis: 150px; }
+}
+
+.bm-block .bm-scale { margin-top: 8px; }

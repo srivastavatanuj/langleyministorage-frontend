@@ -126,7 +126,7 @@ export default function BuyModal({ open, onClose }) {
       <div className="bm-panel" role="dialog" aria-modal="true" aria-labelledby="bm-title" onClick={(e) => e.stopPropagation()}>
         <header className="bm-head">
           <div>
-            <p className="bm-kicker">Buy storage</p>
+            <p className="bm-kicker">Check storage</p>
             <h2 id="bm-title">Name your price</h2>
           </div>
           <button ref={closeRef} type="button" className="bm-close" aria-label="Close" onClick={onClose}>×</button>
@@ -166,13 +166,16 @@ export default function BuyModal({ open, onClose }) {
 
               {step === 'offer' && (
                 <section className="bm-section">
-                  <p className="bm-muted">Regular rate for a {unit.label} is <strong>{money(unit.standardRate)}/month</strong>. Offer what suits your budget.</p>
-
-                  <div>
-                    <label className="bm-label" htmlFor="bm-move-in">Move-in date</label>
-                    <input id="bm-move-in" className="bm-date" type="date" min={todayISO()} max={lastISO()} value={moveIn}
-                      onChange={(e) => setMoveIn(e.target.value)} />
-                    {!dateOk(moveIn) && <p className="bm-hint">Pick a date within the next {MAX_MOVE_IN_DAYS} days.</p>}
+                  <div className="bm-row">
+                    <div>
+                      <label className="bm-label" htmlFor="bm-move-in">Move-in date <span className="bm-muted">(within {MAX_MOVE_IN_DAYS} days)</span></label>
+                      <input id="bm-move-in" className="bm-date" type="date" min={todayISO()} max={lastISO()} value={moveIn}
+                        onChange={(e) => setMoveIn(e.target.value)} />
+                    </div>
+                    <div>
+                      <p className="bm-label">Stay length</p>
+                      <p className="bm-stay">{available ? monthsLabel(months) : '—'}</p>
+                    </div>
                   </div>
 
                   <div className="bm-block">
@@ -209,11 +212,7 @@ export default function BuyModal({ open, onClose }) {
 
                   {available && (
                     <div className="bm-block">
-                      <div className="bm-term-readout">
-                        <p className="bm-term-months">{monthsLabel(months)}</p>
-                        <p className="bm-term-rate">{money(quote.rate)}<span>/mo</span></p>
-                      </div>
-                      <p className="bm-hint">The higher the rate, the longer the stay: {money(lowest)} is 1 month and {money(top)} is 12 months.</p>
+                      <p className="bm-hint">Higher rate, longer stay: {money(lowest)} is 1 month, {money(top)} is 12 months.</p>
                       <div className="bm-schedule" aria-hidden="true">
                         {cells.map((m) => (
                           <div key={m} className="bm-cell">

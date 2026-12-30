@@ -10,10 +10,10 @@ jest.mock('react-router-dom', () => ({
 // jsdom doesn't implement scrolling; the carousel calls it on mount.
 Element.prototype.scrollTo = () => {};
 
-test('the Buy storage button on the storage page opens the booking dialog', async () => {
+test('the Check storage button on the storage page opens the booking dialog', async () => {
   global.fetch = jest.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve([]) }));
   render(<Storage />);
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Buy storage' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Check storage' }));
   expect(await screen.findByRole('dialog')).toBeInTheDocument();
 });

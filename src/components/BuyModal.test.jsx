@@ -34,11 +34,11 @@ test('the scale labels come from the options file and nothing is fetched', () =>
 test('the rate sets the months: the minimum is 1 month and the standard rate is 12', () => {
   render(<BuyModal open onClose={() => {}} />);
   selectSize();
-  expect(screen.getByText('12 months', { selector: '.bm-term-months' })).toBeInTheDocument();
+  expect(screen.getByText('12 months', { selector: '.bm-stay' })).toBeInTheDocument();
   setRate(235);
-  expect(screen.getByText('1 month', { selector: '.bm-term-months' })).toBeInTheDocument();
+  expect(screen.getByText('1 month', { selector: '.bm-stay' })).toBeInTheDocument();
   setRate(257);
-  expect(screen.getByText('6 months', { selector: '.bm-term-months' })).toBeInTheDocument();
+  expect(screen.getByText('6 months', { selector: '.bm-stay' })).toBeInTheDocument();
 });
 
 test('a rate below the range is unavailable and cannot continue', () => {

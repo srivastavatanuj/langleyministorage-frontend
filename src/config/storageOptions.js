@@ -1,4 +1,4 @@
-// Storage types shown in the Buy Storage popup.
+// Storage types shown in the Check storage popup.
 //
 // Prices are monthly rates in dollars.
 //   standardRate: the regular rate. A rate at or above it is locked at the standard rate.

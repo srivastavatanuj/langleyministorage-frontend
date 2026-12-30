@@ -2115,7 +2115,7 @@ export function Storage() {
                         boxShadow: "0 4px 12px rgba(7, 0, 42, 0.25)",
                       }}
                     >
-                      Buy storage
+                      Check storage
                     </button>
                   </div>
 
