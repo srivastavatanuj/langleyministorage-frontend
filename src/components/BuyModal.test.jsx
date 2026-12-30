@@ -1,66 +1,86 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import BuyModal from './BuyModal';
+import { sendBooking } from '../config/bookingService';
 
-jest.mock('../config/api', () => ({
-  API_BASE: '/api', DEFAULT_BID_SHARE: 0.85, MIN_BID_SHARE: 0.6, MAX_MOVE_IN_DAYS: 60,
-}));
+jest.mock('../config/bookingService', () => ({ sendBooking: jest.fn() }));
 
-const UNIT = { id: '10x10', label: "10' × 10'", description: 'A bedroom plus the shed', regular: 280, maxPromo: 6 };
-const json = (data, ok = true) => Promise.resolve({ ok, json: () => Promise.resolve(data) });
+// 10' × 10': minimum $235 (1 month), standard $280 (12 months).
+const tomorrow = () => new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+const selectSize = () => fireEvent.click(screen.getByRole('button', { name: /10' × 10'/ }));
+const setRate = (value) => fireEvent.change(screen.getByLabelText('Your monthly rate'), { target: { value: String(value) } });
 
 beforeEach(() => {
-  global.fetch = jest.fn((url, opts) => {
-    if (url.endsWith('/units')) return json([UNIT]);
-    if (url.endsWith('/quote')) {
-      const { bid } = JSON.parse(opts.body);
-      if (bid < 225) return json({ status: 'red', rate: 225, regular: 280, promoOptions: [] });
-      if (bid >= 252.5) return json({ status: 'green', rate: bid, regular: 280, promoOptions: [3, 4, 5, 6] });
-      return json({ status: 'orange', rate: bid, regular: 280, promoOptions: [3] });
-    }
-    return Promise.reject(new Error(`unexpected ${url}`));
-  });
-});
-afterEach(() => jest.resetAllMocks());
-
-test('renders nothing when closed', () => {
-  const { container } = render(<BuyModal open={false} onClose={() => {}} />);
-  expect(container).toBeEmptyDOMElement();
+  window.sessionStorage.clear();
+  global.fetch = jest.fn(() => Promise.reject(new Error('no network calls expected')));
+  sendBooking.mockReset();
 });
 
-test('opens with size cards, and Escape or the close button calls onClose', async () => {
+test('renders nothing when closed, and Escape closes it when open', () => {
   const onClose = jest.fn();
-  render(<BuyModal open onClose={onClose} />);
-  expect(await screen.findByRole('button', { name: /10' × 10'/ })).toBeInTheDocument();
+  const { rerender } = render(<BuyModal open={false} onClose={onClose} />);
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  rerender(<BuyModal open onClose={onClose} />);
+  expect(screen.getByRole('button', { name: /10' × 10'/ })).toBeInTheDocument();
   fireEvent.keyDown(window, { key: 'Escape' });
   expect(onClose).toHaveBeenCalledTimes(1);
-  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-  expect(onClose).toHaveBeenCalledTimes(2);
 });
 
-test('full flow: offer, lock rate, details, and submit posts the booking', async () => {
+test('the scale labels come from the options file and nothing is fetched', () => {
+  render(<BuyModal open onClose={() => {}} />);
+  expect(screen.getByText('Standard rate ($155/mo)')).toBeInTheDocument();
+  expect(global.fetch).not.toHaveBeenCalled();
+});
+
+test('the rate sets the months: the minimum is 1 month and the standard rate is 12', () => {
+  render(<BuyModal open onClose={() => {}} />);
+  selectSize();
+  expect(screen.getByText('12 months', { selector: '.bm-term-months' })).toBeInTheDocument();
+  setRate(235);
+  expect(screen.getByText('1 month', { selector: '.bm-term-months' })).toBeInTheDocument();
+  setRate(257);
+  expect(screen.getByText('6 months', { selector: '.bm-term-months' })).toBeInTheDocument();
+});
+
+test('a rate below the range is unavailable and cannot continue', () => {
   const { container } = render(<BuyModal open onClose={() => {}} />);
-  fireEvent.click(await screen.findByRole('button', { name: /10' × 10'/ }));
-  fireEvent.change(await screen.findByLabelText('Your monthly offer'), { target: { value: '270' } });
-  await screen.findByText(/Strong offer\./, { selector: 'strong' });
+  selectSize();
+  setRate(200);
+  expect(screen.getByText('Offer too low.', { exact: false })).toBeInTheDocument();
+  fireEvent.change(container.querySelector('input[type="date"]'), { target: { value: tomorrow() } });
+  expect(screen.getByRole('button', { name: /continue with this rate/i })).toBeDisabled();
+});
 
-  const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
-  fireEvent.change(container.querySelector('input[type="date"]'), { target: { value: tomorrow } });
-  const cont = screen.getByRole('button', { name: /continue with this rate/i });
-  await waitFor(() => expect(cont).toBeEnabled());
-  fireEvent.click(cont);
+test('the details step sends the booking, and shows the placeholder message until it is connected', async () => {
+  sendBooking.mockRejectedValueOnce(new Error('Online booking is not connected yet.'));
+  const { container } = render(<BuyModal open onClose={() => {}} />);
+  selectSize();
+  setRate(257);
+  fireEvent.change(container.querySelector('input[type="date"]'), { target: { value: tomorrow() } });
+  fireEvent.click(screen.getByRole('button', { name: /continue with this rate/i }));
 
-  const send = screen.getByRole('button', { name: /send request/i });
-  expect(send).toBeDisabled();
+  const reserve = screen.getByRole('button', { name: 'Reserve this unit' });
+  expect(reserve).toBeDisabled();
   fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: 'Ana Test' } });
   fireEvent.change(screen.getByLabelText(/^email/i), { target: { value: 'ana@example.com' } });
   fireEvent.change(screen.getByLabelText(/^phone/i), { target: { value: '604-555-0100' } });
   fireEvent.click(screen.getByRole('checkbox'));
-  expect(send).toBeEnabled();
+  fireEvent.click(reserve);
 
-  global.fetch.mockImplementation((url) => (url.endsWith('/booking') ? json({ ok: true }) : Promise.reject(new Error())));
-  fireEvent.click(send);
-  expect(await screen.findByRole('status')).toHaveTextContent(/Thanks, Ana/);
+  expect(await screen.findByRole('alert')).toHaveTextContent(/not connected yet/);
+  expect(sendBooking).toHaveBeenCalledWith(expect.objectContaining({ unit: '10x10', bid: 257, consent: true, name: 'Ana Test' }));
+});
 
-  const call = global.fetch.mock.calls.find(([url]) => url.endsWith('/booking'));
-  expect(JSON.parse(call[1].body)).toMatchObject({ unit: '10x10', bid: 270, promoMonths: 6, consent: true, name: 'Ana Test' });
+test('a successful booking shows the confirmation', async () => {
+  sendBooking.mockResolvedValueOnce({});
+  const { container } = render(<BuyModal open onClose={() => {}} />);
+  selectSize();
+  setRate(280);
+  fireEvent.change(container.querySelector('input[type="date"]'), { target: { value: tomorrow() } });
+  fireEvent.click(screen.getByRole('button', { name: /continue with this rate/i }));
+  fireEvent.change(screen.getByLabelText(/full name/i), { target: { value: 'Ana Test' } });
+  fireEvent.change(screen.getByLabelText(/^email/i), { target: { value: 'ana@example.com' } });
+  fireEvent.change(screen.getByLabelText(/^phone/i), { target: { value: '604-555-0100' } });
+  fireEvent.click(screen.getByRole('checkbox'));
+  fireEvent.click(screen.getByRole('button', { name: 'Reserve this unit' }));
+  await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(/Thanks, Ana/));
 });

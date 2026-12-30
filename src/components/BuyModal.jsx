@@ -1,14 +1,26 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { API_BASE, DEFAULT_BID_SHARE, MAX_MOVE_IN_DAYS, MIN_BID_SHARE } from '../config/api';
+import { MAX_MOVE_IN_DAYS, MONTH_RANGE, STORAGE_OPTIONS } from '../config/storageOptions';
+import { quoteRate } from '../config/pricing';
+import { sendBooking } from '../config/bookingService';
 import './BuyModal.css';
 
-const ACCEPTABLE = ['standard', 'green', 'orange'];
-const STATUS = {
-  standard: { label: 'Standard rate', tone: 'good', text: 'Matches our standard rate. No introductory term applies.' },
-  green: { label: 'Strong offer', tone: 'good', text: 'You can lock this rate with any introductory term shown below.' },
-  orange: { label: 'Negotiable', tone: 'warn', text: 'You can lock this rate with a 3-month introductory term.' },
-  red: { label: 'Too low', tone: 'bad', text: 'We can’t accept that offer, but here is our lowest available rate.' },
-};
+const UNITS = Object.keys(STORAGE_OPTIONS).map((id) => ({ id, ...STORAGE_OPTIONS[id] }));
+
+// The draft is kept in sessionStorage, so a close, a remount or a page change doesn't lose it.
+// It is cleared only after a booking is sent.
+const DRAFT_KEY = 'langley-buy-storage-draft';
+const EMPTY_FORM = { name: '', email: '', phone: '', notes: '', website: '' };
+
+function loadDraft() {
+  try {
+    const raw = window.sessionStorage.getItem(DRAFT_KEY);
+    const d = raw ? JSON.parse(raw) : null;
+    if (!d || !STORAGE_OPTIONS[d.unitId]) return null;
+    return d;
+  } catch {
+    return null;
+  }
+}
 
 const money = (n) => `$${Math.round(n).toLocaleString('en-CA')}`;
 const isoDate = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -19,64 +31,52 @@ const lastISO = () => {
   return isoDate(d);
 };
 const dateOk = (v) => Boolean(v) && v >= todayISO() && v <= lastISO();
+const monthsLabel = (m) => (m === 1 ? '1 month' : `${m} months`);
 
-async function readJson(res) {
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.message || 'Something went wrong. Please try again.');
-  return data;
+// Meter zone: too low below the range, orange while the stay is shorter than 12 months, green at 12.
+function meterZone(quote) {
+  if (!quote) return null;
+  if (quote.status === 'unavailable') return 'red';
+  return quote.term >= MONTH_RANGE.max ? 'green' : 'orange';
 }
-
-function termText({ rate, regular, promoMonths }) {
-  if (!promoMonths) return `${money(regular)}/mo standard rate, month-to-month`;
-  return `${money(rate)}/mo for ${promoMonths} months, then ${money(regular)}/mo`;
-}
-
-function consentText({ rate, regular, promoMonths }) {
-  if (!promoMonths) {
-    return `I understand the standard rate of ${money(regular)}/month applies. The rental is month-to-month and can be cancelled with notice.`;
-  }
-  return (
-    `I understand my rate of ${money(rate)}/month is a limited-time introductory offer valid for ${promoMonths} months ` +
-    `from my move-in date. Beginning in month ${promoMonths + 1}, my rent will automatically adjust to the facility’s ` +
-    `standard monthly rate of ${money(regular)}/month. The rental is month-to-month and can be cancelled with notice.`
-  );
-}
+const ZONE_TEXT = {
+  red: ['Offer too low', 'Raise your rate to get into the range.'],
+  orange: ['Negotiable', 'Your rate is locked for the stay shown below.'],
+  green: ['Strong offer', 'Locked for the full 12 months.'],
+};
 
 export default function BuyModal({ open, onClose }) {
-  const [units, setUnits] = useState([]);
-  const [loadError, setLoadError] = useState('');
-  const [unitId, setUnitId] = useState(null);
-  const [bid, setBid] = useState(0);
-  const [promoMonths, setPromoMonths] = useState(0);
-  const [moveIn, setMoveIn] = useState('');
-  const [quote, setQuote] = useState(null);
-  const [quoteError, setQuoteError] = useState('');
+  const [draft] = useState(loadDraft);
+  const [unitId, setUnitId] = useState(draft?.unitId ?? UNITS[0].id);
+  const [bid, setBid] = useState(draft?.bid ?? UNITS[0].standardRate);
+  const [moveIn, setMoveIn] = useState(draft?.moveIn ?? '');
   const [step, setStep] = useState('offer'); // offer | details | done
-  const [form, setForm] = useState({ name: '', email: '', phone: '', notes: '', website: '' });
-  const [consent, setConsent] = useState(false);
+  const [form, setForm] = useState({ ...EMPTY_FORM, ...(draft?.form || {}) });
+  const [consent, setConsent] = useState(Boolean(draft?.consent));
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
   const scrollerRef = useRef(null);
   const closeRef = useRef(null);
 
-  const unit = units.find((u) => u.id === unitId) || null;
-  const minBid = unit ? Math.round(unit.regular * MIN_BID_SHARE) : 0;
-  const maxBid = unit ? unit.regular : 0;
-
-  // Load public unit data once, when the modal first opens.
+  // Save every change, so the draft survives closing the popup.
   useEffect(() => {
-    if (!open || units.length || loadError) return;
-    fetch(`${API_BASE}/units`)
-      .then(readJson)
-      .then((list) => {
-        setUnits(list);
-        if (list.length) {
-          setUnitId(list[0].id);
-          setBid(Math.round(list[0].regular * DEFAULT_BID_SHARE));
-        }
-      })
-      .catch(() => setLoadError('We could not load unit prices right now. Please call the office.'));
-  }, [open, units.length, loadError]);
+    if (step === 'done') return;
+    try {
+      window.sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ unitId, bid, moveIn, form, consent }));
+    } catch {
+      // Storage can be full or blocked. The popup still works without the draft.
+    }
+  }, [unitId, bid, moveIn, form, consent, step]);
+
+  const unit = UNITS.find((u) => u.id === unitId);
+  const { min: lowest, max: top } = unit.priceRange;
+  const clampBid = (v) => Math.min(top, Math.max(lowest, Math.round(v)));
+  const bidPct = ((clampBid(bid) - lowest) / (top - lowest)) * 100;
+  const quote = quoteRate(unitId, bid);
+  const zone = meterZone(quote);
+  const available = Boolean(quote && quote.status === 'lock');
+  const canContinue = Boolean(available && dateOk(moveIn));
+  const months = available ? quote.term : MONTH_RANGE.min;
 
   // Lock page scroll and close on Escape while open.
   useEffect(() => {
@@ -91,45 +91,12 @@ export default function BuyModal({ open, onClose }) {
     };
   }, [open, onClose]);
 
-  // Ask the server to judge the offer. Reserve floors never reach the browser.
-  useEffect(() => {
-    if (!open || !unitId || !bid) return undefined;
-    const controller = new AbortController();
-    const timer = setTimeout(() => {
-      fetch(`${API_BASE}/quote`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ unit: unitId, bid }),
-        signal: controller.signal,
-      })
-        .then(readJson)
-        .then((data) => {
-          setQuote(data);
-          setQuoteError('');
-          setPromoMonths((prev) => {
-            if (data.promoOptions.includes(prev)) return prev;
-            return data.promoOptions.length ? data.promoOptions[data.promoOptions.length - 1] : 0;
-          });
-        })
-        .catch((err) => {
-          if (err.name !== 'AbortError') setQuoteError(err.message);
-        });
-    }, 250);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [open, unitId, bid]);
-
   if (!open) return null;
 
   function chooseUnit(id) {
-    const next = units.find((u) => u.id === id);
-    if (!next) return;
+    const next = UNITS.find((u) => u.id === id);
     setUnitId(id);
-    setBid(Math.round(next.regular * DEFAULT_BID_SHARE));
-    setQuote(null);
-    setPromoMonths(0);
+    setBid(next.standardRate);
     setStep('offer');
   }
 
@@ -137,25 +104,15 @@ export default function BuyModal({ open, onClose }) {
     scrollerRef.current?.scrollBy({ left: dir * 260, behavior: 'smooth' });
   }
 
-  const clamp = (v) => Math.min(maxBid, Math.max(minBid, Math.round(v)));
-  const meterPct = maxBid > minBid ? ((clamp(bid) - minBid) / (maxBid - minBid)) * 100 : 0;
-  const canContinue = Boolean(
-    quote && ACCEPTABLE.includes(quote.status) && dateOk(moveIn) && (quote.status === 'standard' || promoMonths > 0)
-  );
-  const terms = quote ? { rate: quote.rate, regular: quote.regular, promoMonths } : null;
+  const cells = Array.from({ length: MONTH_RANGE.max }, (_, i) => i + 1);
 
   async function submit(event) {
     event.preventDefault();
     setSubmitting(true);
     setSubmitError('');
     try {
-      await readJson(
-        await fetch(`${API_BASE}/booking`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ unit: unitId, bid, promoMonths, moveInDate: moveIn, consent, ...form }),
-        })
-      );
+      await sendBooking({ unit: unitId, bid, moveInDate: moveIn, consent, ...form });
+      window.sessionStorage.removeItem(DRAFT_KEY);
       setStep('done');
     } catch (err) {
       setSubmitError(err.message);
@@ -170,19 +127,17 @@ export default function BuyModal({ open, onClose }) {
         <header className="bm-head">
           <div>
             <p className="bm-kicker">Buy storage</p>
-            <h2 id="bm-title">Reserve your unit</h2>
+            <h2 id="bm-title">Name your price</h2>
           </div>
           <button ref={closeRef} type="button" className="bm-close" aria-label="Close" onClick={onClose}>×</button>
         </header>
 
         <div className="bm-body">
-          {loadError && <p className="bm-error" role="alert">{loadError}</p>}
-
           {step === 'done' ? (
             <div className="bm-done" role="status">
               <h3>Thanks, {form.name.split(' ')[0] || 'we have your request'}.</h3>
               <p>
-                We have your offer for {unit?.label} at {terms ? money(terms.rate) : ''}/mo.
+                Your rate of {money(bid)}/mo for {monthsLabel(months)} is recorded for {unit.label}.
                 We will contact you at {form.email} to confirm.
               </p>
               <button type="button" className="bm-btn bm-btn-primary" onClick={onClose}>Close</button>
@@ -198,130 +153,106 @@ export default function BuyModal({ open, onClose }) {
                   </div>
                 </div>
                 <div className="bm-scroller" ref={scrollerRef} role="group" aria-label="Storage sizes">
-                  {units.map((u) => (
-                    <button
-                      key={u.id}
-                      type="button"
-                      className={`bm-card${u.id === unitId ? ' is-selected' : ''}`}
-                      aria-pressed={u.id === unitId}
-                      onClick={() => chooseUnit(u.id)}
-                    >
+                  {UNITS.map((u) => (
+                    <button key={u.id} type="button" className={`bm-card${u.id === unitId ? ' is-selected' : ''}`}
+                      aria-pressed={u.id === unitId} onClick={() => chooseUnit(u.id)}>
                       <span className="bm-card-size">{u.label}</span>
                       <span className="bm-card-desc">{u.description}</span>
-                      <span className="bm-card-price">Standard {money(u.regular)}/mo</span>
+                      <span className="bm-card-price">Standard {money(u.standardRate)}/mo</span>
                     </button>
                   ))}
                 </div>
               </section>
 
-              {unit && step === 'offer' && (
+              {step === 'offer' && (
                 <section className="bm-section">
-                  <h3><span>2</span> Make your offer</h3>
-                  <div className="bm-offer">
-                    <div className="bm-price-row">
+                  <p className="bm-muted">Regular rate for a {unit.label} is <strong>{money(unit.standardRate)}/month</strong>. Offer what suits your budget.</p>
+
+                  <div>
+                    <label className="bm-label" htmlFor="bm-move-in">Move-in date</label>
+                    <input id="bm-move-in" className="bm-date" type="date" min={todayISO()} max={lastISO()} value={moveIn}
+                      onChange={(e) => setMoveIn(e.target.value)} />
+                    {!dateOk(moveIn) && <p className="bm-hint">Pick a date within the next {MAX_MOVE_IN_DAYS} days.</p>}
+                  </div>
+
+                  <div className="bm-block">
+                    <label className="bm-label" htmlFor="bm-rate">Your monthly budget (CAD)</label>
+                    <div className="bm-budget">
+                      <button type="button" className="bm-round" aria-label="Lower rate by $5" onClick={() => setBid(clampBid(bid - 5))}>−</button>
                       <div className="bm-price-input">
                         <span aria-hidden="true">$</span>
-                        <input
-                          aria-label="Your monthly offer"
-                          type="number"
-                          inputMode="numeric"
-                          min={minBid}
-                          max={maxBid}
-                          value={bid}
-                          onChange={(e) => setBid(Number(e.target.value) || 0)}
-                        />
-                        <span aria-hidden="true">/mo</span>
+                        <input id="bm-rate" inputMode="numeric" aria-label="Your monthly rate" value={bid}
+                          onChange={(e) => setBid(Number(e.target.value.replace(/\D/g, '')) || 0)} />
                       </div>
-                      <div className="bm-steppers">
-                        <button type="button" aria-label="Lower offer by $5" onClick={() => setBid(clamp(bid - 5))}>−</button>
-                        <button type="button" aria-label="Raise offer by $5" onClick={() => setBid(clamp(bid + 5))}>+</button>
-                      </div>
+                      <button type="button" className="bm-round" aria-label="Raise rate by $5" onClick={() => setBid(clampBid(bid + 5))}>+</button>
                     </div>
-
-                    <input
-                      className="bm-slider"
-                      type="range"
-                      aria-label="Adjust your offer"
-                      min={minBid}
-                      max={maxBid}
-                      step={1}
-                      value={clamp(bid)}
-                      onChange={(e) => setBid(Number(e.target.value))}
-                    />
-                    <div className="bm-scale"><span>{money(minBid)}</span><span>Standard {money(maxBid)}</span></div>
-
-                    <div className="bm-meter" aria-live="polite">
-                      <div className="bm-meter-bar">
-                        <span className="bm-zone bm-zone-bad" />
-                        <span className="bm-zone bm-zone-warn" />
-                        <span className="bm-zone bm-zone-good" />
-                        <span className="bm-marker" style={{ left: `${meterPct}%` }} />
-                      </div>
-                      <div className="bm-meter-labels"><span>Too low</span><span>Negotiable</span><span>Strong offer</span></div>
-                      {quote ? (
-                        <p className={`bm-status bm-status-${STATUS[quote.status].tone}`}>
-                          <strong>{STATUS[quote.status].label}.</strong> {STATUS[quote.status].text}
-                        </p>
-                      ) : (
-                        <p className="bm-status">Checking your offer…</p>
-                      )}
-                      {quoteError && <p className="bm-error" role="alert">{quoteError}</p>}
+                    <input className="bm-slider" type="range" aria-label="Monthly offer" aria-valuetext={`${money(bid)} a month`}
+                      min={lowest} max={top} step={1} value={clampBid(bid)} style={{ '--fill': `${bidPct}%` }}
+                      onChange={(e) => setBid(Number(e.target.value))} />
+                    <div className="bm-scale">
+                      <span>Too low</span>
+                      <span>Negotiable</span>
+                      <span>Standard rate ({money(unit.standardRate)}/mo)</span>
                     </div>
-
-                    {quote?.status === 'red' && (
-                      <div className="bm-counter">
-                        <div>
-                          <p className="bm-muted">Lowest available rate</p>
-                          <p className="bm-counter-price">{money(quote.rate)}/mo</p>
-                        </div>
-                        <button type="button" className="bm-btn bm-btn-outline" onClick={() => setBid(quote.rate)}>Use this rate</button>
-                      </div>
-                    )}
-
-                    {quote && quote.promoOptions.length > 0 && (
-                      <div>
-                        <p className="bm-label">Introductory term</p>
-                        <div className="bm-chips" role="group" aria-label="Introductory term">
-                          {quote.promoOptions.map((m) => (
-                            <button key={m} type="button" className={`bm-chip${promoMonths === m ? ' is-selected' : ''}`}
-                              aria-pressed={promoMonths === m} onClick={() => setPromoMonths(m)}>
-                              {m} months
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    <div>
-                      <label className="bm-label" htmlFor="bm-move-in">Move-in date</label>
-                      <input id="bm-move-in" className="bm-date" type="date" min={todayISO()} max={lastISO()} value={moveIn}
-                        onChange={(e) => setMoveIn(e.target.value)} />
-                      {!dateOk(moveIn) && <p className="bm-hint">Pick a date within the next {MAX_MOVE_IN_DAYS} days.</p>}
-                    </div>
-
-                    {terms && ACCEPTABLE.includes(quote.status) && (
-                      <div className="bm-summary">
-                        <p className="bm-muted">Your rate for {unit.label}</p>
-                        <p className="bm-summary-price">{termText(terms)}</p>
-                      </div>
-                    )}
-
-                    <button type="button" className="bm-btn bm-btn-primary bm-wide" disabled={!canContinue}
-                      onClick={() => setStep('details')}>
-                      Continue with this rate
-                    </button>
                   </div>
+
+                  <div className="bm-meter" aria-live="polite">
+                    <div className="bm-meter-bar">
+                      <span className="bm-zone bm-zone-red" style={{ opacity: zone === 'red' ? 1 : 0.35 }} />
+                      <span className="bm-zone bm-zone-orange" style={{ opacity: zone === 'orange' ? 1 : 0.35 }} />
+                      <span className="bm-zone bm-zone-green" style={{ opacity: zone === 'green' ? 1 : 0.35 }} />
+                      <span className="bm-marker" style={{ left: `${bidPct}%` }} />
+                    </div>
+                    <div className="bm-meter-labels"><span>Offer too low</span><span>Negotiable</span><span>Strong offer</span></div>
+                    {zone && <p className="bm-status"><strong>{ZONE_TEXT[zone][0]}.</strong> {ZONE_TEXT[zone][1]}</p>}
+                  </div>
+
+                  {available && (
+                    <div className="bm-block">
+                      <div className="bm-term-readout">
+                        <p className="bm-term-months">{monthsLabel(months)}</p>
+                        <p className="bm-term-rate">{money(quote.rate)}<span>/mo</span></p>
+                      </div>
+                      <p className="bm-hint">The higher the rate, the longer the stay: {money(lowest)} is 1 month and {money(top)} is 12 months.</p>
+                      <div className="bm-schedule" aria-hidden="true">
+                        {cells.map((m) => (
+                          <div key={m} className="bm-cell">
+                            <div className={m <= months ? 'bm-cell-on' : 'bm-cell-off'} />
+                            <span>{m}</span>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="bm-schedule-text">
+                        <div>
+                          <p className="bm-strong">{months === 1 ? 'Month 1' : `Months 1–${months}`}: {money(quote.rate)}/mo</p>
+                          <p className="bm-muted">Locked for this stay</p>
+                        </div>
+                        <div>
+                          <p className="bm-strong">{months >= MONTH_RANGE.max ? 'Standard rate' : `Month ${months + 1} onwards`}: {money(quote.regular)}/mo</p>
+                          <p className="bm-muted">{quote.savings > 0 ? `You save ${money(quote.savings)}/mo` : 'No discount'}</p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  <button type="button" className="bm-btn bm-btn-primary bm-wide" disabled={!canContinue}
+                    onClick={() => setStep('details')}>
+                    Continue with this rate
+                  </button>
                 </section>
               )}
 
-              {unit && step === 'details' && terms && (
+              {step === 'details' && available && (
                 <section className="bm-section">
-                  <h3><span>3</span> Your details</h3>
+                  <h3><span>2</span> Your details</h3>
                   <form className="bm-form" onSubmit={submit}>
                     <div className="bm-review">
                       <div><p className="bm-muted">Unit</p><p className="bm-strong">{unit.label}</p></div>
                       <div><p className="bm-muted">Move-in</p><p className="bm-strong">{moveIn}</p></div>
-                      <div className="bm-wide-cell"><p className="bm-muted">Rate</p><p className="bm-strong">{termText(terms)}</p></div>
+                      <div className="bm-wide-cell">
+                        <p className="bm-muted">Rate</p>
+                        <p className="bm-strong">{money(quote.rate)}/mo for {monthsLabel(months)}, then {money(quote.regular)}/mo</p>
+                      </div>
                     </div>
                     <div className="bm-fields">
                       <label>Full name<input required maxLength={100} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
@@ -337,13 +268,16 @@ export default function BuyModal({ open, onClose }) {
                     </div>
                     <label className="bm-consent">
                       <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-                      <span>{consentText(terms)}</span>
+                      <span>
+                        I understand that my rate of {money(quote.rate)}/month is valid for {monthsLabel(months)} from my move-in date.
+                        Beginning in month {months + 1}, my monthly rent will automatically adjust to the regular rate of {money(quote.regular)}/month.
+                      </span>
                     </label>
                     {submitError && <p className="bm-error" role="alert">{submitError}</p>}
                     <div className="bm-actions">
-                      <button type="button" className="bm-btn bm-btn-outline" onClick={() => setStep('offer')}>Back</button>
-                      <button type="submit" className="bm-btn bm-btn-primary" disabled={!consent || submitting}>
-                        {submitting ? 'Sending…' : `Send request for ${money(terms.rate)}/mo`}
+                      <button type="button" className="bm-btn bm-btn-outline" onClick={() => setStep('offer')}>Change my offer</button>
+                      <button type="submit" className="bm-btn bm-btn-primary" disabled={submitting || !consent}>
+                        {submitting ? 'Sending…' : 'Reserve this unit'}
                       </button>
                     </div>
                   </form>

@@ -7,10 +7,6 @@ jest.mock('react-router-dom', () => ({
   Link: ({ to, children, ...rest }) => <a href={to} {...rest}>{children}</a>,
 }), { virtual: true });
 
-jest.mock('./config/api', () => ({
-  API_BASE: '/api', DEFAULT_BID_SHARE: 0.85, MIN_BID_SHARE: 0.6, MAX_MOVE_IN_DAYS: 60,
-}));
-
 // jsdom doesn't implement scrolling; the carousel calls it on mount.
 Element.prototype.scrollTo = () => {};
 
